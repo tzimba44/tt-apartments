@@ -16,6 +16,7 @@ el('dates').addEventListener('submit',event=>{
   limits();
   summary();
   if(!event.target.reportValidity())return;
+  if(conflict()){panel.scrollIntoView({block:'center'});return;}
   const count=el('guests').valueAsNumber;
   const nights=(end.valueAsNumber-start.valueAsNumber)/day;
   el('nights').textContent=nights+' night'+(nights===1?'':'s')+' · '+count+' guest'+(count===1?'':'s');
@@ -33,10 +34,59 @@ el('copy').onclick=async()=>{
 };
 const guests=el('guests');
 const units=el('units');
+const panel=el('availability');
+const iso=d=>d.toISOString().slice(0,10);
+const firstMonth=s=>new Date(s.slice(0,7)+'-01T00:00:00Z');
+let month=firstMonth(start.min);
+// Sample nights relative to the demo date. Checkout does not occupy a night.
+const zero=Date.parse(start.min);
+const blocks=[[1,3,6],[2,5,8],[2,12,14],[1,14,16],[1,21,24],[2,21,23]];
+function free(a,b){
+  return blocks.reduce((mask,[unit,from,to])=>a<zero+to*day && b>zero+from*day?mask & ~unit:mask,3);
+}
+function conflict(){
+  if(!panel.open || !start.value || !end.value || end.value<=start.value)return false;
+  const mask=free(start.valueAsNumber,end.valueAsNumber);
+  return !mask || (units.value==='2' && mask!==3);
+}
+function paint(){
+  if(!panel.open)return;
+  el('backMonth').disabled=month<=firstMonth(start.min);
+  el('monthLabel').textContent=month.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  const days=el('days');
+  days.innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<span>'+d+'</span>').join('');
+  for(let i=0;i<(month.getUTCDay()+6)%7;i++)days.append(document.createElement('i'));
+  for(let t=month.getTime();new Date(t).getUTCMonth()===month.getUTCMonth();t+=day){
+    const d=new Date(t),s=iso(d),mask=free(t,t+day),button=document.createElement('button');
+    button.disabled=s<start.min;
+    button.className=['none','one','one','both'][mask];
+    if(s===start.value||s===end.value)button.classList.add('edge');
+    else if(s>start.value&&start.value&&s<end.value)button.classList.add('range');
+    button.innerHTML=d.getUTCDate()+'<small>'+(button.disabled?'': ['–','A','B','A B'][mask])+'</small>';
+    button.setAttribute('aria-label',display(d)+' · '+['Both occupied','A free','B free','Both free'][mask]);
+    button.onclick=()=>{
+      if(!start.value||end.value||s<=start.value){start.value=s;end.value='';limits()}
+      else end.value=s;
+      summary();
+      days.children[(month.getUTCDay()+6)%7+6+d.getUTCDate()].focus({preventScroll:true});
+    };
+    days.append(button);
+  }
+  el('feedback').textContent=!start.value?'Select check-in.':!end.value?'Check-in '+display(start.valueAsDate)+' · Select check-out.':
+    display(start.valueAsDate)+' – '+display(end.valueAsDate)+' · '+(conflict()?'Sample conflict. Choose different dates.':(['','Apartment A','Apartment B','Both apartments'][free(start.valueAsNumber,end.valueAsNumber)]+' available in this demo.'));
+}
+panel.ontoggle=()=>{month=firstMonth(start.value||start.min);summary()};
+el('clearDates').onclick=()=>{start.value=end.value='';limits();summary()};
+for(const [id,offset] of [['backMonth',-1],['forwardMonth',1]]){
+  el(id).onclick=()=>{month.setUTCMonth(month.getUTCMonth()+offset);paint()};
+}
+start.addEventListener('change',()=>{month=firstMonth(start.value||start.min)});
+
 function estimate(nights){
   const number=Number(units.value);
-  const format=value=>value.toLocaleString('en-US');
-  return number+' apartment'+(number===1?'':'s')+' × '+nights+' night'+(nights===1?'':'s')+' · Estimated total K'+format(3000*number*nights)+' or US$'+format(132*number*nights);
+  const money=quantity=>'K'+(3000*quantity).toLocaleString('en-US')+' or US$'+(132*quantity).toLocaleString('en-US');
+  const total=number*nights;
+  return number+' apartment'+(number===1?'':'s')+' × '+nights+' night'+(nights===1?'':'s')+' · Estimated total '+money(total)+'\n50% deposit before check-in · '+money(total/2);
 }
 let preference='1';
 units.addEventListener('change',()=>{preference=units.value;summary()});
@@ -48,7 +98,9 @@ function summary(){
   if(count>6)units.value='2';
   else if(document.activeElement!==units)units.value=preference;
   const n=(end.valueAsNumber-start.valueAsNumber)/day;
-  el('status').textContent= !guests.validity.valid ? 'Enter 1 to 12 guests.' :
+  paint();
+  el('status').dataset.conflict=String(conflict());
+  el('status').textContent=conflict()?'Sample calendar conflict. Change dates or close the calendar to estimate any stay.': !guests.validity.valid ? 'Enter 1 to 12 guests.' :
     n>0 && start.validity.valid && end.validity.valid ? estimate(n) :
     count>6 ? 'Both apartments are needed for your group. Choose your dates for a total.' :
     'K3,000 or US$132 per apartment per night · Up to 6 guests each';

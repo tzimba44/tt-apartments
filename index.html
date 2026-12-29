@@ -41,6 +41,8 @@
 <label class="units"><span>Apartments</span><select id="units"><option value="1">1 apartment</option><option value="2">2 apartments</option></select></label><button class="btn" type="submit">Preview enquiry <svg><use href="#arrow"/></svg></button>
 </form>
 <div class="note" id="status" role="status">Choose your dates to see the length of your stay.</div>
+<div class="policy-link"><a class="link" href="#policies">Check-in, deposit and cancellation terms ↓</a></div>
+<details id="availability"><summary>Explore the availability calendar</summary><div class="calendar"><div class="kicker">Demo · Sample dates only</div><p>Choose a check-in date, then a check-out date. The same apartment must be free for every night. Sample dates do not reflect actual availability.</p><div class="months"><button id="backMonth" aria-label="Previous month">←</button><strong id="monthLabel"></strong><button id="forwardMonth" aria-label="Next month">→</button></div><div id="days"></div><div class="keys">A and B indicate which apartments are free that night. A dash means both are occupied.</div><p id="feedback" role="status"></p><div class="calActions"><button id="clearDates">Clear dates</button><a href="#dates" class="btn">Review stay ↑</a></div></div></details>
 <section id="stay" class="split">
 <div><div class="kicker">Our apartments</div><h2>Room for<br><em>everyone.</em></h2></div>
 <div><p>Bring the family or share a getaway with friends. Each of our two apartments has three bedrooms, sleeps up to six guests and comes with a fully equipped kitchen.</p>
@@ -85,12 +87,37 @@
 <div><address>Plot 6976, Simon Mwansa Kapwepwe Road<br>Livingstone, Zambia</address>
 <a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=Plot%206976%2C%20Simon%20Mwansa%20Kapwepwe%20Road%2C%20Livingstone%2C%20Zambia">Search address on Google Maps ↗</a></div>
 </section>
+<section id="policies" aria-labelledby="policy-title">
+<div class="kicker">Before your stay</div>
+<h2 id="policy-title">Booking policies</h2>
+<div class="times">
+<div>Check-in<strong>From 14:00</strong></div>
+<div>Check-out<strong>By 10:00</strong></div>
+<div>Booking deposit<strong>50% before check-in</strong></div>
+</div>
+<div class="rules">
+<div><h3>House rules</h3>
+<ul><li>Smoking is permitted outdoors only.</li><li>Pets are not allowed.</li><li>Parties and events are not permitted.</li></ul>
+<p>All times are local to Livingstone, Zambia.</p></div>
+<div><h3>Cancellation fees</h3>
+<p>Notice before your scheduled check-in date</p>
+<dl>
+<div><dt>At least one calendar month</dt><dd>No fee</dd></div>
+<div><dt>More than 14 days but less than one calendar month</dt><dd>Contact us</dd></div>
+<div><dt>6–14 days</dt><dd>25%</dd></div>
+<div><dt>0–5 days</dt><dd>50%</dd></div>
+</dl>
+<p class="basis-note">The 25% and 50% fees are based on the total accommodation cost.</p>
+<p><b>No-show</b> · If you do not arrive, the full rate applies to the first two nights booked. For a one-night stay, the charge is one night.</p>
+</div>
+</div>
+</section>
 <section id="questions" class="split"><div><div class="kicker">Before you arrive</div><h2>Good to know</h2></div>
 <div>
 <details><summary>How do I book?</summary><p>Enter your dates and guest count, then select Preview enquiry. This demo shows a sample message only.</p></details>
 <details><summary>What will my stay cost?</summary><p>One apartment costs K3,000 or US$132 per night. Both apartments cost K6,000 or US$264 per night. The price is per apartment, regardless of the number of guests within its capacity.</p></details>
 <details><summary>Can we stay in separate apartments?</summary><p>Yes. Choose two apartments even for a smaller group. For seven to twelve guests, the form automatically selects both.</p></details>
-<details><summary>Can I request an early arrival?</summary><p>Include your expected arrival time in your enquiry so we can check whether early check-in is possible.</p></details>
+<details><summary>Can I request an early arrival?</summary><p>Check-in starts at 14:00. If you expect to arrive earlier, please ask us in advance.</p></details>
 </div></section>
 </main>
 <footer id="contact"><div><div class="kicker">Livingstone, Zambia</div><h2>T&amp;T Apartments</h2></div><div id="contacts">Demo only</div><a href="#home">Back to top ↑</a></footer>
