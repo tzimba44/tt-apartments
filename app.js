@@ -1,161 +1,145 @@
-'use strict';
-const el = id => document.getElementById(id);
-const start = el('arrival'), end = el('departure'), modal = document.querySelector('dialog');
-const day = 86400000;
-function limits(){
-  start.min = new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Lusaka'}).format(new Date());
-  end.min = new Date(Date.parse(start.value || start.min)+day).toISOString().slice(0,10);
-  if(end.value && end.value < end.min) end.value='';
+'use strict'
+const $=id=>document.getElementById(id)
+let rows=[],month=today().slice(0,7)+'-01',timer
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
+const fmt=s=>new Date(s).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+const money=(r,n)=>r.currency+' '+(n/100).toLocaleString('en-GB',{minimumFractionDigits:2})
+const unit=r=>r.unit==='AB'?'A + B':r.unit
+const shift=n=>{let d=new Date(month);d.setUTCMonth(d.getUTCMonth()+n);return iso(d)}
+function lock(){
+  $('visibility').hidden=true
+  clearTimeout(timer);rows=[];$('pop').close();$('content').innerHTML='';$('list').innerHTML='';$('calendar').innerHTML='';$('metrics').innerHTML='';$('search').value='';$('tools').hidden=$('board').hidden=true;$('login').hidden=false;$('notice').textContent=''
 }
-limits();
-start.addEventListener('change',limits);
-window.addEventListener('focus',limits);
-const display = date => date.toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
-el('dates').addEventListener('submit',event=>{
-  event.preventDefault();
-  limits();
-  summary();
-  if(!event.target.reportValidity())return;
-  if(conflict()){panel.scrollIntoView({block:'center'});return;}
-  const count=el('guests').valueAsNumber;
-  const nights=(end.valueAsNumber-start.valueAsNumber)/day;
-  el('nights').textContent=nights+' night'+(nights===1?'':'s')+' · '+count+' guest'+(count===1?'':'s');
-  const quote=estimate(nights);
-  el('total').textContent=quote;
-  el('message').value='Hello T&T Apartments! Could you please confirm availability and the total price for '+count+' guest'+(count===1?'':'s')+' in Livingstone?\n\nCheck-in: '+display(start.valueAsDate)+'\nCheck-out: '+display(end.valueAsDate)+'\n'+quote+'\n\nThank you!';
-  el('message').dispatchEvent(new Event('input'));
-  el('copied').textContent='';
-  modal.showModal();
-});
-document.querySelector('.close').onclick=()=>modal.close();
-el('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(el('message').value);el('copied').textContent='Copied';}
-  catch{el('message').select();el('copied').textContent='Select Copy on your device';}
-};
-const guests=el('guests');
-const units=el('units');
-const panel=el('availability');
-const iso=d=>d.toISOString().slice(0,10);
-const firstMonth=s=>new Date(s.slice(0,7)+'-01T00:00:00Z');
-let month=firstMonth(start.min);
-// Sample nights relative to the demo date. Checkout does not occupy a night.
-const zero=Date.parse(start.min);
-const blocks=[[1,3,6],[2,5,8],[2,12,14],[1,14,16],[1,21,24],[2,21,23]];
-function free(a,b){
-  return blocks.reduce((mask,[unit,from,to])=>a<zero+to*day && b>zero+from*day?mask & ~unit:mask,3);
+async function api(route,q={}){
+ const response=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)})
+ const data=await response.json()
+ if(!response.ok){if(response.status===401)lock();throw Error(data)}
+ clearTimeout(timer);timer=setTimeout(lock,1795000)
+ return data
 }
-function conflict(){
-  if(!panel.open || !start.value || !end.value || end.value<=start.value)return false;
-  const mask=free(start.valueAsNumber,end.valueAsNumber);
-  return !mask || (units.value==='2' && mask!==3);
+function report(e){$( $('pop').open?'error':'notice').textContent=e.message}
+async function load(route='list',q={}){
+ try{rows=await api(route,q);$('login').hidden=true;$('board').hidden=$('tools').hidden=false;$('notice').textContent='';render();visibility(await api('visibility'))}catch(e){report(e)}
 }
-function paint(){
-  if(!panel.open)return;
-  el('backMonth').disabled=month<=firstMonth(start.min);
-  el('monthLabel').textContent=month.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
-  const days=el('days');
-  days.innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<span>'+d+'</span>').join('');
-  for(let i=0;i<(month.getUTCDay()+6)%7;i++)days.append(document.createElement('i'));
-  for(let t=month.getTime();new Date(t).getUTCMonth()===month.getUTCMonth();t+=day){
-    const d=new Date(t),s=iso(d),mask=free(t,t+day),button=document.createElement('button');
-    button.disabled=s<start.min;
-    button.className=['none','one','one','both'][mask];
-    if(s===start.value||s===end.value)button.classList.add('edge');
-    else if(s>start.value&&start.value&&s<end.value)button.classList.add('range');
-    button.innerHTML=d.getUTCDate()+'<small>'+(button.disabled?'': ['–','A','B','A B'][mask])+'</small>';
-    button.setAttribute('aria-label',display(d)+' · '+['Both occupied','A free','B free','Both free'][mask]);
-    button.onclick=()=>{
-      if(!start.value||end.value||s<=start.value){start.value=s;end.value='';limits()}
-      else end.value=s;
-      summary();
-      days.children[(month.getUTCDay()+6)%7+6+d.getUTCDate()].focus({preventScroll:true});
-    };
-    days.append(button);
+$('login').onsubmit=e=>{e.preventDefault();const q=Object.fromEntries(new FormData(e.target));e.target.reset();load('login',q)}
+$('lock').onclick=()=>{lock();api('logout').catch(report)}
+function visibility(on){
+ const b=$('visibility')
+ b.hidden=$('board').hidden;b.dataset.on=String(on)
+ b.textContent=on?'Calendar visible · Pause':'Calendar paused · Show dates'
+}
+$('visibility').onclick=async()=>{
+ const on=$('visibility').dataset.on!=='true'
+ if(!confirm(on?'Show availability to guests? Check that all existing bookings are recorded first.':'Pause the guest calendar? Guests can still contact you.'))return
+ try{visibility(await api('visibility',{visible:on}))}catch(e){report(e)}
+}
+$('backup').onclick=async()=>{
+ try{
+ const response=await fetch('/download',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+ if(response.status===401)lock()
+ if(!response.ok)throw Error('Could not download backup. Check your login.')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(await response.blob());a.download='TT-'+Date.now()+'.sqlite';a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ $('notice').textContent='Backup requested. Check Downloads and move the file to protected storage.'
+ }catch(e){report(e)}
+}
+$('refresh').onclick=()=>load()
+$('prev').onclick=()=>{month=shift(-1);render()}
+$('next').onclick=()=>{month=shift(1);render()}
+$('today').onclick=()=>{month=today().slice(0,7)+'-01';render()}
+$('dismiss').onclick=()=>$('pop').close()
+$('new').onclick=()=>edit()
+$('search').oninput=register;$('filter').onchange=register
+function render(){
+ const end=shift(1),count=nights(month,end),cal=$('calendar')
+ $('month').textContent=new Date(month).toLocaleDateString('en-GB',{timeZone:'UTC',month:'long',year:'numeric'})
+ let used=0,held=0,a=0
+ cal.innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat((new Date(month).getUTCDay()+6)%7)
+ for(let i=0;i<count;i++){
+  const date=add(month,i),box=document.createElement('div')
+  if(date===today())box.className='current'
+  box.textContent=i+1
+  for(const u of ['A','B']){
+   const r=rows.find(x=>live(x)&&x.unit.includes(u)&&x.start<=date&&x.end>date)
+   const b=document.createElement('button')
+   if(r){if(r.status==='Pending'){held++;b.className='hold'}else{used++;if(u==='A')a++;b.className='busy'}}
+   b.title=fmt(date)+' · '+u+' · '+(r?r.name+' · '+r.status:'Free')
+   b.setAttribute('aria-label',b.title)
+   b.innerHTML=u+(r?' <span>'+esc(r.name)+'</span>':' +')
+   b.onclick=()=>r?details(r):edit(null,date,u)
+   box.append(b)
   }
-  el('feedback').textContent=!start.value?'Select check-in.':!end.value?'Check-in '+display(start.valueAsDate)+' · Select check-out.':
-    display(start.valueAsDate)+' – '+display(end.valueAsDate)+' · '+(conflict()?'Sample conflict. Choose different dates.':(['','Apartment A','Apartment B','Both apartments'][free(start.valueAsNumber,end.valueAsNumber)]+' available in this demo.'));
+  cal.append(box)
+ }
+ const stat=(label,v,note)=>`<div class="stat">${label}<strong>${v}</strong><p>${note}</p></div>`
+ $('metrics').innerHTML=stat('Booked occupancy',Math.round(100*used/(2*count))+'%',used+' of '+count*2+' unit nights')+stat('Apartment A',a+' nights','Confirmed or stayed')+stat('Apartment B',used-a+' nights','Confirmed or stayed')+stat('Free nights',count*2-used-held,held+' pending unit nights')
+ register()
 }
-panel.ontoggle=()=>{month=firstMonth(start.value||start.min);summary()};
-el('clearDates').onclick=()=>{start.value=end.value='';limits();summary()};
-for(const [id,offset] of [['backMonth',-1],['forwardMonth',1]]){
-  el(id).onclick=()=>{month.setUTCMonth(month.getUTCMonth()+offset);paint()};
+function register(){
+ const filter=$('filter').value,search=$('search').value.toLowerCase()
+ const list=rows.filter(r=>('#'+r.id+' '+r.name+' '+r.contact).toLowerCase().includes(search)&&(
+ filter==='All dates'||filter===r.status||filter==='This month'&&r.start<shift(1)&&r.end>month||filter==='Balance due'&&balance(r)>0||filter==='Credit'&&balance(r)<0)).sort((a,b)=>a.start.localeCompare(b.start))
+ $('list').innerHTML=list.length?'':'<p>No matching reservations.</p>'
+ for(const r of list){
+ const b=document.createElement('button');b.className='record'
+ b.innerHTML=`<div><b>${esc(r.name)}</b><span>#${r.id} · Apt ${unit(r)}</span></div><div>${fmt(r.start)}<span>to ${fmt(r.end)}</span></div><div>${r.status}<span>${r.guests} guest(s)</span></div><div>${money(r,Math.abs(balance(r)))}<span>${balance(r)<0?'Credit':balance(r)>0?'Due':'Settled'}</span></div>`
+ b.onclick=()=>details(r);$('list').append(b)
+ }
 }
-start.addEventListener('change',()=>{month=firstMonth(start.value||start.min)});
-
-function estimate(nights){
-  const number=Number(units.value);
-  const money=quantity=>'K'+(3000*quantity).toLocaleString('en-US')+' or US$'+(132*quantity).toLocaleString('en-US');
-  const total=number*nights;
-  return number+' apartment'+(number===1?'':'s')+' × '+nights+' night'+(nights===1?'':'s')+' · Estimated total '+money(total)+'\n50% deposit before check-in · '+money(total/2);
+function show(html){
+ $('content').innerHTML=html;$('error').textContent=''
+ if(!$('pop').open)$('pop').showModal()
+ $('pop').scrollTop=0
 }
-let preference='1';
-units.addEventListener('change',()=>{preference=units.value;summary()});
-function summary(){
-  const count=guests.valueAsNumber;
-  el('less').disabled=!(count>1);
-  el('more').disabled=count>=12;
-  units.options[0].disabled=count>6;
-  if(count>6)units.value='2';
-  else if(document.activeElement!==units)units.value=preference;
-  const n=(end.valueAsNumber-start.valueAsNumber)/day;
-  paint();
-  el('status').dataset.conflict=String(conflict());
-  el('status').textContent=conflict()?'Sample calendar conflict. Change dates or close the calendar to estimate any stay.': !guests.validity.valid ? 'Enter 1 to 12 guests.' :
-    n>0 && start.validity.valid && end.validity.valid ? estimate(n) :
-    count>6 ? 'Both apartments are needed for your group. Choose your dates for a total.' :
-    'K3,000 or US$132 per apartment per night · Up to 6 guests each';
+const select=(label,name,values,value)=>`<label>${label}<select name="${name}">${values.map(v=>'<option '+(v===value?'selected':'')+'>'+v+'</option>').join('')}</select></label>`
+const input=(label,name,value='',type='text',opts='required')=>`<label>${label}<input type="${type}" name="${name}" value="${esc(value)}" ${opts}></label>`
+const line=(label,value)=>`<div class="line"><span>${label}</span><b>${value}</b></div>`
+const fields=form=>Object.fromEntries(new FormData(form))
+function bind(form,action,r){
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const q={...fields(form),action,id:r?.id,version:r?.version}
+  if(action==='close'&&!confirm('Release these dates and record the fee shown?'))return
+  const b=form.querySelector('button');b.disabled=true
+  try{rows=await api('change',q);render();details(rows.find(x=>x.id===(r?.id||Math.max(...rows.map(x=>x.id)))))}catch(e){report(e)}finally{b.disabled=false}
+ }
 }
-el('more').onclick=()=>{guests.stepUp();summary()};
-el('less').onclick=()=>{guests.stepDown();summary()};
-el('dates').addEventListener('input',summary);
-el('dates').addEventListener('change',summary);
-window.addEventListener('focus',summary);
-summary();
-const toggle=el('toggle');
-function menu(open){
-  el('menu').classList.toggle('open',open);
-  toggle.setAttribute('aria-expanded',String(open));
-  toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+function edit(r=null,date=today(),u='A'){
+ const x=r||{start:date,end:add(date,1),unit:u,currency:'ZMW',status:'Pending',guests:2,name:'',contact:'',notes:''}
+ show(`<h2>${r?'Edit #'+r.id:'New booking'}</h2><form id="booking">${input('Guest name','name',x.name)}${input('Phone or email','contact',x.contact,'text','maxlength="150"')}<div class="fields">${input('Arrival','start',x.start,'date')}${input('Departure','end',x.end,'date')}${select('Apartment','unit',['A','B','AB'],x.unit)}${input('Guests','guests',x.guests,'number','min="1" max="12" required')}${select('Currency','currency',['ZMW','USD'],x.currency)}${select('Status','status',['Pending','Confirmed'],x.status)}</div><div id="estimate" class="quote"></div><label>Notes<textarea name="notes" maxlength="700">${esc(x.notes)}</textarea></label><p>AB reserves both apartments. Pending bookings hold dates until released.</p><button class="primary">Save reservation</button></form>`)
+ const f=$('booking')
+ f.oninput=()=>{
+  const v=fields(f)
+  $('estimate').textContent=valid(v.start)&&valid(v.end)&&v.end>v.start?nights(v.start,v.end)+' nights · '+money(v,total(v))+' · Deposit '+money(v,total(v)/2):'Choose valid dates'
+ }
+ f.oninput();bind(f,'save',r)
 }
-toggle.onclick=()=>menu(toggle.getAttribute('aria-expanded')!=='true');
-document.addEventListener('click',e=>{if(!toggle.contains(e.target))menu(false)});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){menu(false);toggle.focus()}
-});
-el('edit').onclick=()=>{modal.close();start.focus()};
-el('message').oninput=()=>el('copied').textContent='';
-
-const photos=Array.from(document.querySelectorAll('.mosaic a'));
-const viewer=el('viewer'), large=el('large');
-let current=0, touchStart=null;
-function showPhoto(index){
-  current=(index+photos.length)%photos.length;
-  const photo=photos[current];
-  large.src=photo.href;
-  large.alt=photo.querySelector('img').alt;
-  el('caption').textContent=photo.querySelector('span').textContent;
-  el('position').textContent=(current+1)+' / '+photos.length;
-  if(!viewer.open)viewer.showModal();
+function details(r){
+ const can=['Confirmed','Pending'].includes(r.status)
+ show(`<small>BOOKING #${r.id} · ${r.status}</small><h2>${esc(r.name)}</h2>
+ ${esc(r.contact)}<p>Apt ${unit(r)} · ${r.guests} guest(s)<br>${fmt(r.start)} – ${fmt(r.end)}<br>${esc(r.notes)}</p>
+ <div class="quote">${line('Accommodation',money(r,total(r)))}${live(r)?line('Deposit outstanding',money(r,deposit(r))):line('Fee charged',money(r,r.fee))}
+ ${line('Net received',money(r,paid(r)))}${line(balance(r)<0?'Credit to review':'Balance due',money(r,Math.abs(balance(r))))}</div>
+ ${!live(r)?'<p>'+fmt(r.closed)+' · '+esc(r.reason)+'</p>':''}
+ ${can?'<button id="modify">Edit booking</button> ':''}
+ ${['Confirmed','Checked in'].includes(r.status)?'<button id="advance" class="primary">'+(r.status==='Confirmed'?'Check in':'Check out')+'</button>':''}
+ <h3>Payments</h3>${r.payments.map(p=>line(fmt(p.date)+' · '+p.method+' '+esc(p.reference),money(r,p.amount))).join('')||'<p>No payments recorded.</p>'}
+ <details><summary>Record payment or refund</summary><form id="cash"><div class="fields">${select('Entry','kind',['Payment','Refund'],'Payment')}${input('Amount in '+r.currency,'amount','','number','min="0.01" step="0.01" required')}${input('Date','date',today(),'date')}${select('Method','method',['Cash','Transfer','Mobile money','Card','Other'])}</div>${input('Reference (optional)','reference','','text','maxlength="100"')}<button>Save entry</button></form></details>
+ ${can?'<details><summary>Cancellation or no-show</summary><form id="closeStay">'+select('Reason','status',['Cancelled','No-show'])+input('Event date','date',today(),'date')+'<div id="feeBox" class="quote"></div>'+input('Management fee in '+r.currency,'manual','','number','min="0" step="0.01"')+input('Decision or note','reason','','text','maxlength="240"')+'<button>Release reservation</button></form></details>':''}
+ <details><summary>Booking history</summary>${r.history.map(h=>'<p>'+new Date(h.at).toLocaleString('en-GB',{timeZone:'Africa/Lusaka'})+' · '+h.action+' · '+h.status+' · '+h.unit+' · '+h.start+' to '+h.end+'</p>').join('')}</details>`)
+ bind($('cash'),'payment',r)
+ if($('advance'))$('advance').onclick=async()=>{try{rows=await api('change',{id:r.id,version:r.version,action:'advance'});render();details(rows.find(x=>x.id===r.id))}catch(e){report(e)}}
+ if(can){
+  $('modify').onclick=()=>edit(r)
+  const f=$('closeStay')
+  f.oninput=()=>{
+    const q=fields(f),v=fee(r,q.date,q.status)
+    f.elements.manual.parentElement.hidden=v!==null
+    f.elements.manual.disabled=v!==null
+    $('feeBox').textContent=!valid(q.date)||q.date>today()||(q.status==='Cancelled'?q.date>r.start:q.date<r.start)?'Check event date':v===null?'Manager decision required. Enter fee and reason.':'Fee · '+money(r,v)
+  }
+  f.oninput();bind(f,'close',r)
+ }
 }
-photos.forEach((photo,i)=>photo.addEventListener('click',event=>{
-  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();
-  showPhoto(i);
-}));
-el('view').onclick=el('allPhotos').onclick=()=>showPhoto(0);
-viewer.querySelector('.close').onclick=()=>viewer.close();
-el('previous').onclick=()=>showPhoto(current-1);
-el('next').onclick=()=>showPhoto(current+1);
-viewer.addEventListener('keydown',event=>{
-  if(event.key==='ArrowLeft')showPhoto(current-1);
-  if(event.key==='ArrowRight')showPhoto(current+1);
-});
-large.addEventListener('touchstart',e=>{touchStart=e.touches.length===1?e.touches[0]:null},{passive:true});
-large.addEventListener('touchcancel',()=>{touchStart=null});
-large.addEventListener('touchend',e=>{
-  if(!touchStart)return;
-  const dx=e.changedTouches[0].clientX-touchStart.clientX;
-  const dy=e.changedTouches[0].clientY-touchStart.clientY;
-  touchStart=null;
-  if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.4)showPhoto(current+(dx<0?1:-1));
-},{passive:true});
+load()

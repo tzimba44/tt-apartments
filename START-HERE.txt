@@ -1,0 +1,85 @@
+T&T APARTMENTS | VERSION 12
+Website and reservations desk for one operator
+
+TRY IT LOCALLY
+Extract the ZIP. With Node.js 24 installed, double-click Start-Windows.cmd.
+Keep the terminal open and use the code printed there. It changes on restart.
+Guest website   http://127.0.0.1:8767/
+Dashboard       http://127.0.0.1:8767/desk/
+
+Use fictional names. The WhatsApp and email links open REAL drafts.
+Close drafts without sending during tests. Enquiries do not reserve dates.
+The local calendar starts visible. Try a pending stay for Apartment A.
+Return to the guest tab. Only B should be free for those nights. Release the
+test stay in the dashboard. Check the guest tab again and try Pause.
+Close the terminal with Ctrl+C when done. Local records stay under
+%USERPROFILE%\.tt-v11-local and share the v11 local test database.
+
+OPTIONAL RENDER SETUP | PAID HOSTING
+Review pricing before creating a service. Leave your GitHub Pages demo alone.
+1. Create a new PRIVATE GitHub repository. Upload the extracted contents
+   with server.cjs at the root and site/assets intact. Never upload a
+   database, backup, access code or .env file. Do not enable GitHub Pages.
+2. Connect that repository to a Render Node web service. Use one instance.
+   Build command     node --check server.cjs
+   Node.js 24.x is selected by package.json.
+   Start command     node server.cjs
+   Health path       /health
+   Use a paid instance with a persistent disk of 1 GB mounted at /var/data.
+   Set these environment variables on Render before deployment
+   NODE_ENV          production
+   DESK_SECRET       a unique random password of 32 or more characters
+   Generate it with a password manager. Keep it private. Render supplies
+   PORT and RENDER_EXTERNAL_HOSTNAME. This build accepts the Render
+   service hostname and tandtapartments.com. See domain instructions below.
+3. The service URL becomes public on deployment. Guest contact links work
+   immediately. Append /desk/ to that HTTPS address and use DESK_SECRET.
+   There is one shared operator login, no separate staff roles or MFA.
+   Lock on exit. Rotate DESK_SECRET and restart if it is exposed.
+4. Hosted availability starts PAUSED. The hosted database starts empty.
+   Enter all current stays and holds manually before selecting Show dates.
+   Verify a blocked night from a second device. Use Refresh on the desk to
+   see edits from another device. Never run two independent booking registers.
+5. Confirm bookings in writing. Both pending and confirmed stays block nights.
+   Holds do not expire automatically. The guest calendar checks 730 nights
+   every 30 seconds in the foreground and when checking dates. Checkout day
+   is reusable. Only availability is public. No payment processing is included.
+6. Download backups daily on a trusted device. Downloads are unencrypted
+   SQLite files containing private guest records. Store them securely away
+   from the hosting account. Test a restore with an isolated local copy
+   before using real data. Stop the server, preserve the current database,
+   then place a verified copy named reservations.sqlite in the data folder.
+   Hosted restore requires maintenance access to the disk and stopping writes.
+   Do not delete the disk or service while it holds the only copy of records.
+
+Review the setup before using real guest data. Tests have not run on Render.
+Docs https://render.com/docs/web-services and https://render.com/docs/disks
+
+DOMAIN AND LAUNCH
+Use a business-controlled account for the domain and billing. Use a unique
+password and two-factor authentication. Confirm the registration contact email.
+Leave Namecheap BasicDNS selected if following these steps.
+
+1. Open the Render service link. Check your photos and pricing. Test /desk/
+   and the Download backup button. Check /health for "OK".
+2. Render > Web service > Settings > Custom Domains > Add Custom Domain.
+   Enter tandtapartments.com without www. Render also handles www.
+3. Namecheap > Domain List > Manage > Advanced DNS > Host Records.
+   Replace conflicting parking or web redirect records for @ and www only.
+   ALIAS Record    @      YOUR-SERVICE.onrender.com     Automatic
+   CNAME Record    www    YOUR-SERVICE.onrender.com     Automatic
+   Replace both target placeholders with the actual Render service hostname.
+   Omit https and any trailing slash. Avoid conflicting AAAA records on these
+   two hosts. Leave email MX, SPF, DKIM, DMARC and other TXT records intact.
+   Add verification records if Render asks for them.
+4. Save, then click Verify in Render. Wait for DNS and the HTTPS certificate.
+   Check https://tandtapartments.com and https://www.tandtapartments.com
+   on mobile data. Sign in afresh at https://tandtapartments.com/desk/
+   with DESK_SECRET. The session is specific to that hostname.
+5. Confirm the WhatsApp and email drafts point to the correct contacts.
+   Enter current bookings before showing dates. Make an off-site backup.
+   Do not use the public GitHub Pages repository to store these files.
+
+https://render.com/docs/custom-domains
+https://render.com/docs/configure-other-dns
+https://www.namecheap.com/support/knowledgebase/article.aspx/10128/2237/how-to-create-an-alias-record/
